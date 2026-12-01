@@ -86,6 +86,14 @@ CREATE TABLE IF NOT EXISTS cloudcontact_roles (
   updated_at  TIMESTAMPTZ DEFAULT now()
 );
 
+create table if not EXISTS b24_groups (
+  id              SERIAL PRIMARY KEY,
+  name            text not NULL,
+  sonet_group_id  INTEGER,
+  created_at      TIMESTAMPTZ DEFAULT now(),
+  updated_at      TIMESTAMPTZ DEFAULT now()
+);
+
 -- Имя роли уникально (нужно для upsert и сид-файла).
 CREATE UNIQUE INDEX IF NOT EXISTS cloudcontact_roles_name_idx
   ON cloudcontact_roles (name);

@@ -21,7 +21,7 @@ const PASSWORD_GROUPS = [
   "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
   "abcdefghijklmnopqrstuvwxyz",
   "0123456789",
-  "%*)?@#$~!",
+  ")?#$!",
 ];
 
 // Равномерное случайное число 0..max-1 без смещения.

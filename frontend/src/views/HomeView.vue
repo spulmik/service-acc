@@ -26,6 +26,7 @@
         <el-tab-pane label="CloudContact" name="CloudContact" />
         <el-tab-pane label="ВПН" name="Vpn" />
         <el-tab-pane label="Битрикс24" name="Bitrix" />
+        <el-tab-pane label="Synology" name="Synology" />
       </el-tabs>
 
       <div class="tab-content">
@@ -35,6 +36,7 @@
         <CloudContactWindow v-else-if="activeName === 'CloudContact'"/>
         <VpnWindow v-else-if="activeName === 'Vpn'" />
         <BitrixWindow v-else-if="activeName === 'Bitrix'"/>
+        <DiskWindow v-else-if="activeName === 'Synology'" />
       </div>
     </el-card>
     <addGlobalAddUser
@@ -57,6 +59,7 @@ import AllUsr from "@/components/Globalusers/AllUsrs.vue";
 import { getMe } from '@/api/Globalusers/users.js'
 import addGlobalAddUser from '../components/Globalusers/components/AddUsers.vue';
 import SettingsDialog from '../components/settings/SettingsDialog.vue'
+import DiskWindow from "../components/Synology/diskwindow.vue";
 
 // Вкладку «Все Пользователи» (реестр с паролями) видят только логины
 // из MEMBERS_ALLOWED_USERS — решает бэкенд через /api/me.

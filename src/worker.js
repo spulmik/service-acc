@@ -80,6 +80,11 @@ import {
   jsonAuthResponse,
 } from "./auth.js";
 
+import {
+  getBitrixGroups,
+  getBitrixUsers,
+} from "./bitrix.js";
+
 // Маппинг типа CloudContact (osn/msp/back) → колонка members.
 const CC_TYPE_TO_COLUMN = {
   osn: "cloudcontact",
@@ -2054,6 +2059,55 @@ async function handleRequest(request, env, ctx) {
                 error instanceof Error
                   ? error.message
                   : "Не удалось отправить письмо",
+            },
+            502,
+          );
+        }
+      }
+
+      // 5.13. Bitrix24 через входящий вебхук: группы и пользователи.
+      // Вебхук не истекает и не требует продления OAuth-токенов;
+      // URL — секрет в .env (BITRIX_WEBHOOK_URL), только серверная сторона.
+      if (pathname === "/api/bitrix/groups" && request.method === "GET") {
+        try {
+          const groups = await getBitrixGroups(env);
+
+          return jsonAuthResponse({ groups, total: groups.length });
+        } catch (error) {
+          console.error("[API BITRIX GROUPS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Не удалось получить группы Bitrix24",
+            },
+            502,
+          );
+        }
+      }
+
+      if (pathname === "/api/bitrix/users" && request.method === "GET") {
+        try {
+          const users = await getBitrixUsers(env);
+
+          return jsonAuthResponse({ users, total: users.length });
+        } catch (error) {
+          console.error("[API BITRIX USERS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Не удалось получить пользователей Bitrix24",
             },
             502,
           );

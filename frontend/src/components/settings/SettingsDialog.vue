@@ -53,8 +53,12 @@
         <el-form-item label="Роли CloudContact">
           <el-button @click="ccRolesModal = true"><el-icon><Edit /></el-icon></el-button>
         </el-form-item>
+        <el-form-item label="Дефолтные группы для добавления в Битрикс24">
+          <el-button @click="defaultb24groups = true"><el-icon><Edit /></el-icon></el-button>
+        </el-form-item>
       </el-form>
 
+      <B24groupsModal v-model="defaultb24groups" />
       <PhoneModalDialog v-model="phoneplanemodal" />
       <CloudContactRolesModal v-model="ccRolesModal" />
 
@@ -75,7 +79,7 @@ import { syncGroups } from '@/api/Vpn/users.js'
 import { Edit } from '@element-plus/icons-vue'
 import PhoneModalDialog from './PhoneModalSettins.vue'
 import CloudContactRolesModal from './CloudContactRolesModal.vue'
-
+import B24groupsModal from './B24Modal.vue'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
 })
@@ -87,6 +91,7 @@ const syncing = ref(false)
 const saving = ref(false)
 const phoneplanemodal = ref(false)
 const ccRolesModal = ref(false)
+const defaultb24groups = ref(false)
 
 // Значения формы (пока пусто — поля добавишь по мере настроек).
 const form = reactive({
