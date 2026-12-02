@@ -54,8 +54,8 @@ CREATE TABLE IF NOT EXISTS phone_plan (
 ALTER TABLE phone_plan ADD COLUMN IF NOT EXISTS group_name TEXT;
 
 -- Диапазон переехал в phone_groups — убираем устаревшие колонки из phone_plan:
-ALTER TABLE phone_plan DROP COLUMN IF EXISTS first_number;
-ALTER TABLE phone_plan DROP COLUMN IF EXISTS last_number;
+-- ALTER TABLE phone_plan DROP COLUMN IF EXISTS first_number;
+-- ALTER TABLE phone_plan DROP COLUMN IF EXISTS last_number;
 
 -- Группы номерного плана (для drag-and-drop). Хранятся отдельно, чтобы
 -- пустые (только что созданные) группы тоже сохранялись между заходами.
@@ -97,3 +97,31 @@ create table if not EXISTS b24_groups (
 -- Имя роли уникально (нужно для upsert и сид-файла).
 CREATE UNIQUE INDEX IF NOT EXISTS cloudcontact_roles_name_idx
   ON cloudcontact_roles (name);
+
+-- Таблица для нумерации существующих проектов
+create table if not exists project_number_plan (
+  id              SERIAL PRIMARY KEY,
+  name            text not NULL,
+  number          INTEGER,
+  created_at      TIMESTAMPTZ DEFAULT now(),
+  updated_at      TIMESTAMPTZ DEFAULT now()
+);
+
+-- Номер — текст, чтобы хранить ведущие нули ("01", как в projectMapping).
+-- ALTER TABLE project_number_plan ALTER COLUMN number TYPE TEXT USING number::text;
+
+-- Название проекта уникально (нужно для upsert).
+CREATE UNIQUE INDEX IF NOT EXISTS project_number_plan_name_idx
+  ON project_number_plan (name);
+
+  -- Таблица алиасов для логинов по ролям
+create table if not exists roles_plan (
+  id              SERIAL PRIMARY KEY,
+  name            text not NULL,
+  alias           text not null,
+  created_at      TIMESTAMPTZ DEFAULT now(),
+  updated_at      TIMESTAMPTZ DEFAULT now()
+);
+
+create UNIQUE INDEX if not exists roles_plan_name_idx
+  ON roles_plan(name);

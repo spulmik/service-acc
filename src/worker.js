@@ -85,6 +85,13 @@ import {
   getBitrixUsers,
 } from "./bitrix.js";
 
+import {
+  listProjectNumbers,
+  createProjectNumber,
+  updateProjectNumber,
+  deleteProjectNumber,
+} from "../server/projectNumbers.js";
+
 // Маппинг типа CloudContact (osn/msp/back) → колонка members.
 const CC_TYPE_TO_COLUMN = {
   osn: "cloudcontact",
@@ -2111,6 +2118,122 @@ async function handleRequest(request, env, ctx) {
             },
             502,
           );
+        }
+      }
+
+      // 5.14. Справочник нумерации проектов — список / создание.
+      if (pathname === "/api/project-numbers" && request.method === "GET") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const numbers = await listProjectNumbers();
+
+          return jsonAuthResponse({ numbers, total: numbers.length });
+        } catch (error) {
+          console.error("[API PROJECT NUMBERS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            { error: "Не удалось получить нумерацию проектов" },
+            500,
+          );
+        }
+      }
+
+      if (pathname === "/api/project-numbers" && request.method === "POST") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const body = await request.json();
+          const projectNumber = await createProjectNumber(body);
+
+          return jsonAuthResponse({ projectNumber });
+        } catch (error) {
+          console.error("[API PROJECT NUMBERS CREATE] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Не удалось сохранить номер проекта",
+            },
+            400,
+          );
+        }
+      }
+
+      // 5.14b. Нумерация проектов — обновление / удаление по id.
+      if (pathname.startsWith("/api/project-numbers/")) {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        const id = Number(pathname.slice("/api/project-numbers/".length));
+
+        if (!Number.isInteger(id) || id <= 0) {
+          return jsonAuthResponse({ error: "Некорректный id" }, 400);
+        }
+
+        if (request.method === "PUT") {
+          try {
+            const body = await request.json();
+            const projectNumber = await updateProjectNumber(id, body);
+
+            if (!projectNumber) {
+              return jsonAuthResponse({ error: "Запись не найдена" }, 404);
+            }
+
+            return jsonAuthResponse({ projectNumber });
+          } catch (error) {
+            console.error("[API PROJECT NUMBERS UPDATE] Ошибка:", {
+              id,
+              message:
+                error instanceof Error ? error.message : "Unknown error",
+            });
+
+            return jsonAuthResponse(
+              {
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : "Не удалось обновить номер проекта",
+              },
+              400,
+            );
+          }
+        }
+
+        if (request.method === "DELETE") {
+          try {
+            const ok = await deleteProjectNumber(id);
+
+            if (!ok) {
+              return jsonAuthResponse({ error: "Запись не найдена" }, 404);
+            }
+
+            return jsonAuthResponse({ ok: true });
+          } catch (error) {
+            console.error("[API PROJECT NUMBERS DELETE] Ошибка:", {
+              id,
+              message:
+                error instanceof Error ? error.message : "Unknown error",
+            });
+
+            return jsonAuthResponse(
+              { error: "Не удалось удалить номер проекта" },
+              500,
+            );
+          }
         }
       }
 
