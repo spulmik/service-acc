@@ -59,12 +59,16 @@
         <el-form-item label="Нумерация проектов">
           <el-button @click="numericproject = true"><el-icon><Edit /></el-icon></el-button>
         </el-form-item>
+        <el-form-item label="Алиасы для логина по ролям">
+          <el-button @click="aliasproject = true"><el-icon><Edit /></el-icon></el-button>
+        </el-form-item>
       </el-form>
 
       <B24groupsModal v-model="defaultb24groups" />
       <PhoneModalDialog v-model="phoneplanemodal" />
       <CloudContactRolesModal v-model="ccRolesModal" />
       <SetnumberProject v-model="numericproject" />
+      <AliasSetRoles v-model="aliasproject" />
 
       <div class="settings-footer">
         <el-button @click="visible = false">Отмена</el-button>
@@ -85,6 +89,7 @@ import PhoneModalDialog from './components/PhoneModalSettins.vue'
 import CloudContactRolesModal from './components/CloudContactRolesModal.vue'
 import B24groupsModal from './components/B24Modal.vue'
 import SetnumberProject from './components/ProjectNumber.vue';
+import AliasSetRoles from './components/RoleAlias.vue';
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
 })
@@ -98,6 +103,7 @@ const phoneplanemodal = ref(false)
 const ccRolesModal = ref(false)
 const defaultb24groups = ref(false)
 const numericproject = ref(false)
+const aliasproject = ref(false)
 
 // Значения формы (пока пусто — поля добавишь по мере настроек).
 const form = reactive({

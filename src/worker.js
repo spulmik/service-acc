@@ -92,6 +92,13 @@ import {
   deleteProjectNumber,
 } from "../server/projectNumbers.js";
 
+import {
+  listRoleAlias,
+  createRoleAlias,
+  updateRoleAlias,
+  deleteRoleAlias,
+} from "../server/rolesPlan.js"
+
 // Маппинг типа CloudContact (osn/msp/back) → колонка members.
 const CC_TYPE_TO_COLUMN = {
   osn: "cloudcontact",
@@ -2236,6 +2243,123 @@ async function handleRequest(request, env, ctx) {
           }
         }
       }
+      
+      // 5.15 Аласы для ролей, для никнеймов/логинов
+      if (pathname === "/api/roles-plan" && request.method === "GET") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const alias = await listRoleAlias();
+
+          return jsonAuthResponse({ alias, total: alias.length });
+        } catch (error) {
+          console.error("[API PROJECT ALIAS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            { error: "Не удалось получить алиасы ролей" },
+            500,
+          );
+        }
+      }
+
+      if (pathname === "/api/roles-plan" && request.method === "POST") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const body = await request.json();
+          const roleAlias = await createRoleAlias(body);
+
+          return jsonAuthResponse({ roleAlias });
+        } catch (error) {
+          console.error("[API ALIAS ROLE CREATE] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Не удалось сохранить алиас роли",
+            },
+            400,
+          );
+        }
+      }
+
+      // 5.15b. Алиасы ролей — обновление / удаление по id.
+      if (pathname.startsWith("/api/roles-plan/")) {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        const id = Number(pathname.slice("/api/roles-plan/".length));
+
+        if (!Number.isInteger(id) || id <= 0) {
+          return jsonAuthResponse({ error: "Некорректный id" }, 400);
+        }
+
+        if (request.method === "PUT") {
+          try {
+            const body = await request.json();
+            const roleAlias = await updateRoleAlias(id, body);
+
+            if (!roleAlias) {
+              return jsonAuthResponse({ error: "Запись не найдена" }, 404);
+            }
+
+            return jsonAuthResponse({ roleAlias });
+          } catch (error) {
+            console.error("[API ALIAS ROLE UPDATE] Ошибка:", {
+              id,
+              message:
+                error instanceof Error ? error.message : "Unknown error",
+            });
+
+            return jsonAuthResponse(
+              {
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : "Не удалось обновить алиас роли",
+              },
+              400,
+            );
+          }
+        }
+
+        if (request.method === "DELETE") {
+          try {
+            const ok = await deleteRoleAlias(id);
+
+            if (!ok) {
+              return jsonAuthResponse({ error: "Запись не найдена" }, 404);
+            }
+
+            return jsonAuthResponse({ ok: true });
+          } catch (error) {
+            console.error("[API ALIAS ROLE DELETE] Ошибка:", {
+              id,
+              message:
+                error instanceof Error ? error.message : "Unknown error",
+            });
+
+            return jsonAuthResponse(
+              { error: "Не удалось удалить алиас роли" },
+              500,
+            );
+          }
+        }
+      }
+      
 
       // Неизвестные API-маршруты.
       return jsonAuthResponse(
