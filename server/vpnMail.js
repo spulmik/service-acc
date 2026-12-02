@@ -32,8 +32,10 @@ export function buildInviteUrl(inviteToken) {
   if (!token) {
     return "";
   }
-
-  return `${DEFAULT_BASE}/#/login?invite_token=${encodeURIComponent(token)}`;
+  // Пример с netbird:
+  // https://vpn.energy-team.ru/invite?token=nbi_jQT726GjNsjMDFZPN44xYqAc7YJsh01yJTkc
+  
+  return `${DEFAULT_BASE}/invite?token=${encodeURIComponent(token)}`;
 }
 
 // Экранирование значений, попадающих в HTML-письмо.
