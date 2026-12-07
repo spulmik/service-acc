@@ -84,6 +84,10 @@ import {
   getBitrixGroups,
   getBitrixUsers,
   getBitrixChats,
+  addBitrixUser,
+  addBitrixUserToChats,
+  resolveChatWorkgroups,
+  inviteGuestsToCollab,
 } from "./bitrix.js";
 
 import {
@@ -97,6 +101,11 @@ import {
   listB24Groups,
   saveB24Groups,
 } from "../server/b24Groups.js";
+
+import {
+  listB24Chats,
+  saveB24Chats,
+} from "../server/b24Chats.js";
 
 import {
   listRoleAlias,
@@ -2134,6 +2143,122 @@ async function handleRequest(request, env, ctx) {
         }
       }
 
+      // Приглашение в Битрикс24 одним запросом.
+      // Гость: intranet.invite.inviteUsersToCollab по email в коллабы
+      // выбранных чатов (пользователь портала не создаётся).
+      // Сотрудник: user.add (EXTRANET=N) + im.chat.user.add в чаты.
+      if (pathname === "/api/bitrix/invite" && request.method === "POST") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const body = await request.json();
+          const email = String(body?.email || "").trim();
+
+          if (!email) {
+            return jsonAuthResponse({ error: "Не указан email" }, 400);
+          }
+
+          const chats = (Array.isArray(body?.chats) ? body.chats : [])
+            .map((chat) => ({
+              id: Number(chat?.id),
+              parentChatId: Number(chat?.parentChatId) || 0,
+            }))
+            .filter((chat) => Number.isSafeInteger(chat.id) && chat.id > 0);
+
+          if (!chats.length) {
+            return jsonAuthResponse(
+              {
+                error:
+                  "Выберите хотя бы один чат: приглашение выполняется сразу при создании",
+              },
+              400,
+            );
+          }
+
+          const extranet = body?.extranet === "Y" ? "Y" : "N";
+
+          if (extranet === "Y") {
+            const collabs = await resolveChatWorkgroups(env, chats);
+
+            if (!collabs.length) {
+              console.warn(
+                "[API BITRIX INVITE] Чаты не сопоставлены с воркруппами:",
+                { chats },
+              );
+
+              return jsonAuthResponse(
+                {
+                  error:
+                    "Выбранные чаты не сопоставлены с группами портала — проверьте список чатов в настройках",
+                },
+                400,
+              );
+            }
+
+            const invited = [];
+            const failed = [];
+
+            for (const collab of collabs) {
+              try {
+                await inviteGuestsToCollab(env, collab.id, [email]);
+                invited.push(collab.id);
+              } catch (error) {
+                const message =
+                  error instanceof Error ? error.message : "Unknown error";
+
+                console.warn("[API BITRIX INVITE] Коллаб отклонил приглашение:", {
+                  collabId: collab.id,
+                  name: collab.name,
+                  message,
+                });
+
+                failed.push({
+                  collabId: collab.id,
+                  name: collab.name,
+                  message,
+                });
+              }
+            }
+
+            return jsonAuthResponse({
+              ok: true,
+              guest: true,
+              collabs: { invited, failed },
+            });
+          }
+
+          const chatIds = [...new Set(chats.map((chat) => chat.id))];
+          const userId = await addBitrixUser(env, {
+            email,
+            firstName: String(body?.firstName || "").trim(),
+            lastName: String(body?.lastName || "").trim(),
+            middleName: String(body?.middleName || "").trim(),
+            position: String(body?.position || "").trim(),
+          });
+
+          const result = await addBitrixUserToChats(env, userId, chatIds);
+
+          return jsonAuthResponse({ ok: true, userId, chats: result });
+        } catch (error) {
+          console.error("[API BITRIX INVITE] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Не удалось пригласить пользователя в Bitrix24",
+            },
+            502,
+          );
+        }
+      }
+
       // Дерево чатов: родительские чаты проектов + их ветки (N+1).
       if (pathname === "/api/bitrix/chats" && request.method === "GET") {
         try {
@@ -2436,6 +2561,56 @@ async function handleRequest(request, env, ctx) {
 
           return jsonAuthResponse(
             { error: "Не удалось сохранить группы Битрикс24" },
+            500,
+          );
+        }
+      }
+
+      // 5.17. Выбранные чаты Битрикс24 — список сохранённых / сохранение.
+      if (pathname === "/api/b24-chats" && request.method === "GET") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const chats = await listB24Chats();
+
+          return jsonAuthResponse({ chats, total: chats.length });
+        } catch (error) {
+          console.error("[API B24 CHATS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            { error: "Не удалось получить чаты Битрикс24" },
+            500,
+          );
+        }
+      }
+
+      if (pathname === "/api/b24-chats" && request.method === "PUT") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const body = await request.json();
+          const chats = await saveB24Chats(body?.chats);
+
+          return jsonAuthResponse({
+            ok: true,
+            chats,
+            total: chats.length,
+          });
+        } catch (error) {
+          console.error("[API B24 CHATS SAVE] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            { error: "Не удалось сохранить чаты Битрикс24" },
             500,
           );
         }

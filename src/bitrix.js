@@ -304,3 +304,116 @@ export async function getBitrixChats(env) {
 
   return chats;
 }
+
+// Создание сотрудника портала — user.add (приглашение уходит на EMAIL).
+// EXTRANET=N; портал требует UF_DEPARTMENT (департамент) — без него
+// ошибка no_extranet_field. Гости приглашаются отдельно: inviteGuestsToCollab.
+export async function addBitrixUser(
+  env,
+  { email, firstName, lastName, middleName, position, ufDepartment },
+) {
+  const params = {
+    EMAIL: email,
+    NAME: firstName,
+    LAST_NAME: lastName || "",
+    EXTRANET: "N",
+  };
+
+  if (middleName) {
+    params.SECOND_NAME = middleName;
+  }
+
+  if (position) {
+    params.WORK_POSITION = position;
+  }
+
+  if (Array.isArray(ufDepartment) && ufDepartment.length) {
+    params.UF_DEPARTMENT = ufDepartment;
+  }
+
+  const data = await bitrixCall(env, "user.add", params);
+  const userId = Number(data.result);
+
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    throw new Error("user.add не вернул ID пользователя");
+  }
+
+  return userId;
+}
+
+// Выбранные чаты → их воркруппы (коллабы) для приглашения гостя.
+// Ветка относится к воркгруппе своего родителя; родитель — к своей.
+export async function resolveChatWorkgroups(env, chats) {
+  const workgroups = await bitrixWorkgroupChats(env);
+  const byChatId = new Map();
+
+  for (const group of workgroups) {
+    const chatId = Number(group.dialogId.slice(4));
+
+    if (Number.isSafeInteger(chatId) && chatId > 0) {
+      byChatId.set(chatId, group);
+    }
+  }
+
+  const byGroupId = new Map();
+
+  for (const chat of chats) {
+    const rootChatId =
+      Number(chat.parentChatId) > 0 ? Number(chat.parentChatId) : Number(chat.id);
+    const group = byChatId.get(rootChatId);
+
+    if (group && !byGroupId.has(group.id)) {
+      byGroupId.set(group.id, { id: group.id, name: group.name });
+    }
+  }
+
+  return [...byGroupId.values()];
+}
+
+// Приглашение гостя в коллаб по email — intranet.invite.inviteUsersToCollab
+// (внутренний контроллер, как кнопка «Гость» в UI коллаба). collabId — id
+// воркруппы. Пользователь портала не создаётся: доступ даёт само приглашение.
+// Ответ в формате контроллера {data, errors:[{code, message}]}; отказы —
+// коды COLLAB_INVITE_* (настройки портала, модули, права, тариф).
+export async function inviteGuestsToCollab(env, collabId, emails) {
+  const data = await bitrixCall(env, "intranet.invite.inviteUsersToCollab", {
+    collabId,
+    users: emails.map((email) => ({ email })),
+  });
+
+  const controllerError = Array.isArray(data?.errors) ? data.errors[0] : null;
+
+  if (data?.status === "error" || controllerError) {
+    throw new Error(
+      controllerError?.message ||
+        controllerError?.code ||
+        "Приглашение в коллаб отклонено",
+    );
+  }
+
+  return data?.result ?? data?.data ?? null;
+}
+
+// Добавление пользователя в выбранные чаты — im.chat.user.add на каждый чат.
+// Ошибка одного чата не прерывает остальные: собираем added/failed.
+export async function addBitrixUserToChats(env, userId, chatIds) {
+  const added = [];
+  const failed = [];
+
+  for (const chatId of chatIds) {
+    try {
+      await bitrixCall(env, "im.chat.user.add", {
+        CHAT_ID: chatId,
+        USERS: [userId],
+      });
+      added.push(chatId);
+    } catch (error) {
+      failed.push({
+        chatId,
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+    }
+  }
+
+  return { added, failed };
+}

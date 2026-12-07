@@ -73,6 +73,7 @@
         <el-checkbox-group v-model="form.services" :disabled="loading">
           <el-checkbox value="cloudcontact">CloudContact</el-checkbox>
           <el-checkbox value="vpn">NetBird</el-checkbox>
+          <el-checkbox value="b24">Bitrix24</el-checkbox>
         </el-checkbox-group>
       </el-form-item>
 
@@ -159,7 +160,30 @@
           принятия). «Создать» — заводит пользователя в NetBird сразу.
         </span>
       </el-form-item>
-        
+
+      <!-- Bitrix24: тип пользователя (гость/сотрудник) и чаты из сохранённых настроек. -->
+      <el-form-item v-if="isB24" label="Тип в Битрикс24" prop="b24role">
+        <el-radio-group v-model="form.b24role" :disabled="loading">
+          <el-radio value="extranet">Гость</el-radio>
+          <el-radio value="userb24">Сотрудник</el-radio>
+        </el-radio-group>
+        <span class="form-hint">
+          Гость — приглашение по email в коллабы выбранных чатов
+          (intranet.invite.inviteUsersToCollab), видит только их. Сотрудник —
+          пользователь портала (департамент добавим позже).
+        </span>
+      </el-form-item>
+
+      <el-form-item v-if="isB24" label="Чаты Битрикс24">
+        <el-button :loading="b24ChatsLoading" @click="b24ChatsVisible = true">
+          Выбрать чаты
+        </el-button>
+        <span class="form-hint">
+          Выбрано: {{ b24ChatsSelected.length }}. Чаты обязательны: приглашение
+          выполняется сразу при создании. Список — из сохранённых настроек.
+        </span>
+      </el-form-item>
+
 
       <!-- ФИО/должность: показываем для обоих доменов. -->
       <el-form-item label="Имя" prop="firstName">
@@ -225,6 +249,13 @@
       </el-button>
     </template>
   </el-dialog>
+
+  <B24ChatsSelectModal
+    v-model="b24ChatsVisible"
+    :chats="b24Chats"
+    :selected-ids="b24ChatsSelected.map((c) => c.id)"
+    @select="onB24ChatsSelect"
+  />
 </template>
 
 <script setup>
@@ -242,6 +273,9 @@ import {
   createUser as createCloudContactUser,
 } from '@/api/CloudContact/users.js'
 import { getRolesForService as getCcRolesForService } from '@/api/CloudContact/roles.js'
+import { getSavedB24Chats } from '@/api/Bitrixgroups/groups.js';
+import { inviteb24 } from '@/api/Bitrixadd/handler.js'
+import B24ChatsSelectModal from './B24ChatsSelectModal.vue'
 
 const props = defineProps({
   modelValue: {
@@ -274,6 +308,7 @@ const form = ref({
   // NetBird
   vpn: [],
   vpnMode: 'invite',
+  b24role: ''
 })
 
 // Яндекс 360 живёт на energy-team.ru, Reg.ru — на energy-team.club.
@@ -281,6 +316,7 @@ const isYandex = computed(() => form.value.domain === 'energy-team.ru')
 // services — массив выбранных галочек, поэтому проверяем includes.
 const isCloud = computed(() => form.value.services.includes('cloudcontact'))
 const isVpn = computed(() => form.value.services.includes('vpn'))
+const isB24 = computed(() => form.value.services.includes('b24'))
 
 // CloudContact: команды/роли сервиса и подбор номера (логика как в CloudContactAdd).
 const ccTeams = ref([])
@@ -373,6 +409,37 @@ watch(isVpn, (on) => {
   if (on) loadVpnGroups()
 })
 
+// Bitrix24: сохранённые чаты из настроек и выбор для сотрудника.
+// Выбор участвует в создании: пользователь добавляется в отмеченные чаты.
+const b24Chats = ref([])
+const b24ChatsLoading = ref(false)
+const b24ChatsVisible = ref(false)
+const b24ChatsSelected = ref([])
+
+async function loadB24Chats() {
+  if (b24Chats.value.length || b24ChatsLoading.value) return
+
+  b24ChatsLoading.value = true
+
+  try {
+    b24Chats.value = await getSavedB24Chats()
+  } catch (error) {
+    ElMessage.error(
+      error instanceof Error ? error.message : 'Не удалось загрузить чаты Битрикс24'
+    )
+  } finally {
+    b24ChatsLoading.value = false
+  }
+}
+
+watch(isB24, (on) => {
+  if (on) loadB24Chats()
+})
+
+function onB24ChatsSelect(items) {
+  b24ChatsSelected.value = items
+}
+
 // Поля ФИО показываем для обоих доменов, но обязательны (required)
 // имя и фамилия только для Яндекса — для Reg.ru они необязательны.
 const rules = computed(() => ({
@@ -408,6 +475,13 @@ const rules = computed(() => ({
         ],
         ccTeam: [
           { required: true, message: 'Выберите команду', trigger: 'change' },
+        ],
+      }
+    : {}),
+  ...(isB24.value
+    ? {
+        b24role: [
+          { required: true, message: 'Выберите тип: гость или сотрудник', trigger: 'change' },
         ],
       }
     : {}),
@@ -451,9 +525,11 @@ function resetForm() {
     ccNumber: '',
     vpn: [],
     vpnMode: 'invite',
+    b24role: '',
   }
   ccTeams.value = []
   ccRoles.value = []
+  b24ChatsSelected.value = []
 }
 
 async function genPassword() {
@@ -472,6 +548,15 @@ async function submitForm() {
   try {
     await formRef.value.validate()
   } catch {
+    return
+  }
+
+  // Битрикс24: чаты обязательны для обоих типов — приглашение выполняется
+  // сразу при создании (гостя без группы экстранета портал не создаёт).
+  if (isB24.value && !b24ChatsSelected.value.length) {
+    ElMessage.warning(
+      'Выберите чаты Битрикс24 — приглашение выполняется сразу при создании',
+    )
     return
   }
 
@@ -569,6 +654,66 @@ async function submitForm() {
             }`,
           )
         }
+      }
+    }
+
+    // Bitrix24: приглашение одним запросом. Гость — inviteUsersToCollab
+    // по email в коллабы выбранных чатов; сотрудник — user.add + чаты.
+    // Ошибка внешнего сервиса не рушит создание УЗ.
+    if (isB24.value) {
+      const isGuest = form.value.b24role === 'extranet'
+
+      try {
+        const res = await inviteb24({
+          email,
+          extranet: isGuest ? 'Y' : 'N',
+          chats: b24ChatsSelected.value.map((c) => ({
+            id: c.id,
+            parentChatId: c.parentChatId,
+          })),
+          // Гостю нужны только email и коллабы; ФИО/должность — сотруднику.
+          ...(isGuest
+            ? {}
+            : {
+                firstName: form.value.firstName.trim() || nickname,
+                lastName: form.value.lastName.trim(),
+                middleName: form.value.middleName.trim(),
+                position: form.value.position.trim(),
+              }),
+        })
+
+        if (isGuest) {
+          const failed = res?.collabs?.failed || []
+          if (failed.length) {
+            const details = failed
+              .map((f) => `${f.name || f.collabId}: ${f.message || 'ошибка'}`)
+              .join('; ')
+            ElMessage.warning({
+              message: `Bitrix24: гость не приглашён в коллабы — ${details}`,
+              duration: 10000,
+            })
+          }
+        } else {
+          const failed = res?.chats?.failed || []
+          if (failed.length) {
+            const names = failed
+              .map(
+                (f) =>
+                  b24ChatsSelected.value.find((c) => c.id === f.chatId)?.name ||
+                  f.chatId,
+              )
+              .join(', ')
+            ElMessage.warning(
+              `Bitrix24: пользователь создан, но не добавлен в чаты: ${names}`,
+            )
+          }
+        }
+      } catch (b24Error) {
+        ElMessage.warning(
+          `Bitrix24: приглашение не выполнено — ${
+            b24Error instanceof Error ? b24Error.message : 'ошибка'
+          }`,
+        )
       }
     }
 

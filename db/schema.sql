@@ -86,12 +86,12 @@ CREATE TABLE IF NOT EXISTS cloudcontact_roles (
   updated_at  TIMESTAMPTZ DEFAULT now()
 );
 
-create table if not EXISTS b24_groups (
-  id              SERIAL PRIMARY KEY,
-  name            text not NULL,
-  sonet_group_id  INTEGER,
-  created_at      TIMESTAMPTZ DEFAULT now(),
-  updated_at      TIMESTAMPTZ DEFAULT now()
+-- Выбранные дефолтные группы Битрикс24 (sonet_group).
+-- Список групп тянется из портала через вебхук, здесь — выбранный набор
+-- (server/b24Groups.js работает с колонкой group_id).
+CREATE TABLE IF NOT EXISTS b24_groups (
+  group_id    INTEGER PRIMARY KEY,   -- ID группы в Битрикс24 (sonet_group.ID)
+  created_at  TIMESTAMPTZ DEFAULT now()
 );
 
 -- Имя роли уникально (нужно для upsert и сид-файла).
@@ -125,3 +125,15 @@ create table if not exists roles_plan (
 
 create UNIQUE INDEX if not exists roles_plan_name_idx
   ON roles_plan(name);
+
+-- Выбранные чаты Битрикс24 (родительские и ветки) — набор для модалки
+-- создания/приглашения сотрудника. Сам список тянется из портала
+-- (workgroup.list + im.v2.Recent.load), здесь — сохранённый выбор с
+-- именами, чтобы не обращаться к Битрикс24 каждый раз.
+CREATE TABLE IF NOT EXISTS b24_chats (
+  chat_id         INTEGER PRIMARY KEY,          -- id чата в Битрикс24 (без префикса chat)
+  parent_chat_id  INTEGER NOT NULL DEFAULT 0,   -- 0 = родительский чат, иначе id родителя
+  name            TEXT NOT NULL,
+  created_at      TIMESTAMPTZ DEFAULT now(),
+  updated_at      TIMESTAMPTZ DEFAULT now()
+);

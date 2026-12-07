@@ -18,8 +18,9 @@
     />
 
     <p class="chats-hint">
-      Родительские чаты проектов и групп из портала Битрикс24.
-      Строку с ветками можно раскрыть — внутри дочерние чаты.
+      Отметьте чаты (родительские и ветки) для создания/приглашения
+      сотрудника. Выбор хранится в нашей БД — обращаться к Битрикс24
+      каждый раз не нужно. Строку с ветками можно раскрыть.
     </p>
 
     <el-input
@@ -49,6 +50,7 @@
               :key="child.id"
               class="branch-row"
             >
+              <el-checkbox v-model="child._checked" />
               <span class="branch-name">{{ child.name }}</span>
               <span class="branch-id">ID {{ child.id }}</span>
             </div>
@@ -56,7 +58,13 @@
         </template>
       </el-table-column>
 
-      <el-table-column label="Чат" min-width="260">
+      <el-table-column width="50" align="center">
+        <template #default="{ row }">
+          <el-checkbox v-model="row._checked" />
+        </template>
+      </el-table-column>
+
+      <el-table-column label="Чат" min-width="240">
         <template #default="{ row }">
           {{ row.name }}
           <el-tag
@@ -80,10 +88,11 @@
     </el-table>
 
     <template #footer>
-      <span class="chats-count">
-        Чатов: {{ chats.length }} · Веток: {{ branchCount }}
-      </span>
+      <span class="chats-count">Выбрано: {{ checkedCount }}</span>
       <el-button @click="visible = false">Закрыть</el-button>
+      <el-button type="primary" :loading="saving" @click="save">
+        Сохранить
+      </el-button>
     </template>
   </el-dialog>
 </template>
@@ -92,7 +101,11 @@
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-import { getBitrixChats } from '@/api/Bitrixgroups/groups.js'
+import {
+  getBitrixChats,
+  getSavedB24Chats,
+  saveB24Chats,
+} from '@/api/Bitrixgroups/groups.js'
 
 const TYPE_LABELS = {
   group: 'Группа',
@@ -110,6 +123,7 @@ const emit = defineEmits(['update:modelValue'])
 const visible = ref(props.modelValue)
 const chats = ref([])
 const loading = ref(false)
+const saving = ref(false)
 const error = ref('')
 const filter = ref('')
 
@@ -136,8 +150,14 @@ const filteredChats = computed(() => {
   )
 })
 
-const branchCount = computed(() =>
-  chats.value.reduce((sum, c) => sum + c.children.length, 0),
+const checkedCount = computed(() =>
+  chats.value.reduce(
+    (sum, c) =>
+      sum +
+      (c._checked ? 1 : 0) +
+      c.children.filter((child) => child._checked).length,
+    0,
+  ),
 )
 
 // У чатов без веток стрелку раскрытия скрываем (см. style).
@@ -151,13 +171,56 @@ async function load() {
   filter.value = ''
 
   try {
-    chats.value = await getBitrixChats()
+    const [all, saved] = await Promise.all([
+      getBitrixChats(),
+      getSavedB24Chats(),
+    ])
+    const savedSet = new Set(saved.map((c) => Number(c.id)))
+    chats.value = all.map((c) => ({
+      ...c,
+      _checked: savedSet.has(Number(c.id)),
+      children: c.children.map((child) => ({
+        ...child,
+        _checked: savedSet.has(Number(child.id)),
+      })),
+    }))
   } catch (err) {
     error.value =
       err instanceof Error ? err.message : 'Не удалось загрузить чаты'
     ElMessage.error(error.value)
   } finally {
     loading.value = false
+  }
+}
+
+async function save() {
+  saving.value = true
+
+  try {
+    const selected = []
+    for (const c of chats.value) {
+      if (c._checked) {
+        selected.push({ id: c.id, parentChatId: 0, name: c.name })
+      }
+      for (const child of c.children) {
+        if (child._checked) {
+          selected.push({
+            id: child.id,
+            parentChatId: child.parentChatId,
+            name: child.name,
+          })
+        }
+      }
+    }
+    await saveB24Chats(selected)
+    ElMessage.success('Сохранено')
+    visible.value = false
+  } catch (err) {
+    ElMessage.error(
+      err instanceof Error ? err.message : 'Не удалось сохранить',
+    )
+  } finally {
+    saving.value = false
   }
 }
 </script>
@@ -196,10 +259,13 @@ async function load() {
 .branch-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
   font-size: 13px;
+}
+
+.branch-name {
+  flex: 1;
 }
 
 .branch-id {
