@@ -115,15 +115,20 @@ export async function getBitrixUsers(env) {
     ADMIN_MODE: true,
   });
 
-  return users.map((user) => ({
-    id: Number(user.ID),
-    name: String(user.NAME || ""),
-    lastName: String(user.LAST_NAME || ""),
-    email: String(user.EMAIL || ""),
-    workPosition: String(user.WORK_POSITION || ""),
-    active: user.ACTIVE === true || user.ACTIVE === "Y",
-    userType: String(user.USER_TYPE || "employee"),
-  }));
+  return users
+    .map((user) => ({
+      id: Number(user.ID),
+      name: String(user.NAME || ""),
+      lastName: String(user.LAST_NAME || ""),
+      email: String(user.EMAIL || ""),
+      online: String(user.IS_ONLINE || ""),
+      workPosition: String(user.WORK_POSITION || ""),
+      active: user.ACTIVE === true || user.ACTIVE === "Y",
+      userType: String(user.USER_TYPE || "employee"),
+    }))
+    // Онлайн — выше. Сортируем сами: ORDER по IS_ONLINE порталом не
+    // поддерживается; sort стабилен — внутри групп остаётся LAST_NAME ASC.
+    .sort((a, b) => Number(b.online === "Y") - Number(a.online === "Y"));
 }
 
 // Дерево чатов портала: родители — рабочие группы/проекты из

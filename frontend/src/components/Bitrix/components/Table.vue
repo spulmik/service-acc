@@ -44,10 +44,47 @@
               {{ initial(fullName(row) || row.email) }}
             </div>
             <div class="user-meta">
-              <div class="user-name">{{ fullName(row) || '—' }}</div>
+              <div class="user-name">
+                {{ fullName(row) || '—' }}
+                <span
+                  v-if="row.online === 'Y'"
+                  class="online-dot"
+                  title="Онлайн"
+                ></span>
+              </div>
               <div class="user-email">{{ row.email || '—' }}</div>
             </div>
           </div>
+        </template>
+      </el-table-column>
+
+      <!-- Меню действий строки — как в Vpn/components/users/Table.vue -->
+      <el-table-column label="" width="60" align="center">
+        <template #default="{ row }">
+          <el-dropdown
+            trigger="click"
+            placement="bottom-end"
+            popper-class="b24-row-menu"
+            @command="(cmd) => onCommand(cmd, row)"
+          >
+            <el-button
+              text
+              circle
+              size="small"
+              class="row-actions"
+              @click.stop
+            >
+              <el-icon :size="18"><MoreFilled /></el-icon>
+            </el-button>
+
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="copyEmail">
+                  <el-icon><CopyDocument /></el-icon>Скопировать email
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </template>
       </el-table-column>
 
@@ -70,7 +107,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Search } from '@element-plus/icons-vue'
+import { Search, MoreFilled, CopyDocument } from '@element-plus/icons-vue'
 import { getUsers } from '@/api/Bitrixusers/users.js'
 import { initial, avatarColor } from '@/utils/format.js'
 
@@ -91,6 +128,24 @@ function fullName(row) {
     .map((s) => String(s || '').trim())
     .filter(Boolean)
     .join(' ')
+}
+
+function onCommand(command, row) {
+  if (command === 'copyEmail') onCopyEmail(row)
+}
+
+async function onCopyEmail(row) {
+  if (!row.email) {
+    ElMessage.error('У пользователя нет email')
+    return
+  }
+
+  try {
+    await navigator.clipboard.writeText(row.email)
+    ElMessage.success(`Email «${row.email}» скопирован`)
+  } catch {
+    ElMessage.error('Не удалось скопировать email')
+  }
 }
 
 const filterTableData = computed(() => {
@@ -206,6 +261,17 @@ defineExpose({ load })
   text-overflow: ellipsis;
 }
 
+/* ONLINE: зелёная точка справа от имени, внутри блока имени */
+.online-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--el-color-success);
+  vertical-align: middle;
+}
+
 .user-email {
   font-size: 12px;
   color: var(--el-text-color-secondary);
@@ -219,5 +285,20 @@ defineExpose({ load })
   justify-content: flex-end;
   padding-top: 12px;
   margin-top: 16px;
+}
+</style>
+
+<!-- Меню действий строки телепортируется в body — стили не scoped. -->
+<style>
+.b24-row-menu .el-dropdown-menu__item {
+  gap: 8px;
+}
+
+.b24-row-menu .el-dropdown-menu__item.is-danger {
+  color: var(--el-color-danger);
+}
+
+.b24-row-menu .el-dropdown-menu__item.is-danger:hover {
+  background-color: var(--el-color-danger-light-9);
 }
 </style>

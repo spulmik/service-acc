@@ -21,7 +21,7 @@ function jsonResponse(payload, status = 200) {
   });
 }
 
-test("getBitrixUsers: ADMIN_MODE=true, ACTIVE boolean, USER_TYPE экстранета", async (t) => {
+test("getBitrixUsers: ADMIN_MODE=true, ACTIVE boolean, USER_TYPE, онлайн выше", async (t) => {
   let sent = null;
 
   t.mock.method(globalThis, "fetch", async (url, options) => {
@@ -35,12 +35,14 @@ test("getBitrixUsers: ADMIN_MODE=true, ACTIVE boolean, USER_TYPE экстран�
           LAST_NAME: "Иванов",
           EMAIL: "ivanov@energy-team.ru",
           ACTIVE: true,
+          IS_ONLINE: "N",
           USER_TYPE: "employee",
         },
         {
           ID: "11059",
           EMAIL: "n.aleksandrova@energy-team.club",
           ACTIVE: true,
+          IS_ONLINE: "Y",
           USER_TYPE: "extranet",
         },
       ],
@@ -52,11 +54,15 @@ test("getBitrixUsers: ADMIN_MODE=true, ACTIVE boolean, USER_TYPE экстран�
 
   assert.equal(sent.ADMIN_MODE, true);
   assert.equal(users.length, 2);
-  assert.equal(users[1].id, 11059);
-  assert.equal(users[1].userType, "extranet");
-  assert.equal(users[1].active, true);
-  assert.equal(users[1].name, "");
-  assert.equal(users[1].email, "n.aleksandrova@energy-team.club");
+  // Портал вернул офлайн первым — сортировка поднимает онлайн наверх.
+  assert.equal(users[0].id, 11059);
+  assert.equal(users[0].online, "Y");
+  assert.equal(users[0].userType, "extranet");
+  assert.equal(users[0].active, true);
+  assert.equal(users[0].name, "");
+  assert.equal(users[0].email, "n.aleksandrova@energy-team.club");
+  assert.equal(users[1].id, 1);
+  assert.equal(users[1].online, "N");
 });
 
 test("addBitrixUser: сотрудник — плоские поля, EXTRANET=N, возвращает id", async (t) => {
