@@ -51,6 +51,12 @@
                   class="online-dot"
                   title="Онлайн"
                 ></span>
+                <span
+                v-if="row.online === 'N'"
+                class="noonline-dot"
+                title="Офлайн"
+                >
+                </span>
               </div>
               <div class="user-email">{{ row.email || '—' }}</div>
             </div>
@@ -269,6 +275,16 @@ defineExpose({ load })
   margin-left: 6px;
   border-radius: 50%;
   background: var(--el-color-success);
+  vertical-align: middle;
+}
+/* Офлайн серая точка */
+.noonline-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--el-text-color-secondary);
   vertical-align: middle;
 }
 
