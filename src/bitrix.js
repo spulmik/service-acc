@@ -105,10 +105,14 @@ async function bitrixListAll(env, method, params = {}) {
 //   }));
 // }
 
-// Пользователи портала — user.get.
+// Пользователи портала — user.get. ADMIN_MODE=true (вебхук от админа):
+// без него по умолчанию возвращаются только сотрудники и экстранет-
+// пользователи из групп, в которых состоит текущий пользователь, —
+// гости чужих коллабов в список не попадают. ACTIVE — boolean.
 export async function getBitrixUsers(env) {
   const users = await bitrixListAll(env, "user.get", {
     ORDER: { LAST_NAME: "ASC" },
+    ADMIN_MODE: true,
   });
 
   return users.map((user) => ({
@@ -117,7 +121,8 @@ export async function getBitrixUsers(env) {
     lastName: String(user.LAST_NAME || ""),
     email: String(user.EMAIL || ""),
     workPosition: String(user.WORK_POSITION || ""),
-    active: user.ACTIVE === "Y",
+    active: user.ACTIVE === true || user.ACTIVE === "Y",
+    userType: String(user.USER_TYPE || "employee"),
   }));
 }
 

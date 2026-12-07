@@ -15,12 +15,7 @@
       />
 
       <el-button :loading="loading" @click="load">Обновить список</el-button>
-
-      
     </div>
-
-    <!-- <SettingsDialog v-model="settingsVisible" /> -->
-
 
     <el-alert
       v-if="error"
@@ -44,78 +39,31 @@
           <div class="user-cell">
             <div
               class="avatar"
-              :style="{ background: avatarColor(row.name || row.email) }"
+              :style="{ background: avatarColor(fullName(row) || row.email) }"
             >
-              {{ initial(row.name || row.email) }}
+              {{ initial(fullName(row) || row.email) }}
             </div>
             <div class="user-meta">
-              <div class="user-name">{{ row.name || '—' }}</div>
-              <div class="user-email">{{ row.email }}</div>
+              <div class="user-name">{{ fullName(row) || '—' }}</div>
+              <div class="user-email">{{ row.email || '—' }}</div>
             </div>
           </div>
         </template>
       </el-table-column>
 
-      <el-table-column label="Отдель" min-width="120">
-        <template #default="{ row }">
-          <el-tag :type="roleType(row.role)" disable-transitions>
-            <el-icon class="tag-icon"><User /></el-icon>{{ row.role || '—' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-
-      <el-table-column label="Статус" min-width="130">
-        <template #default="{ row }">
-          <span class="status">
-            <span
-              class="status-dot"
-              :class="row.expired ? 'is-blocked' : 'is-invited'"
-            ></span>
-            {{ row.expired ? 'Истёк' : 'Приглашён' }}
-          </span>
-        </template>
-      </el-table-column>
-
-      <el-table-column label="Отделы" min-width="120">
-        <template #default="{ row }">
-          <el-tag type="info" disable-transitions>
-            {{ row.groups }} {{ plural(row.groups, 'группа', 'группы', 'групп') }}
-          </el-tag>
-        </template>
-      </el-table-column>
-
-      <el-table-column label="" width="60" align="center">
-        <template #default="{ row }">
-          <el-dropdown
-            trigger="click"
-            placement="bottom-end"
-            popper-class="vpn-row-menu"
-            @command="(cmd) => onCommand(cmd, row)"
-          >
-            <el-button
-              text
-              circle
-              size="small"
-              class="row-actions"
-              @click.stop
-            >
-              <el-icon :size="18"><MoreFilled /></el-icon>
-            </el-button>
-
-            <template #dropdown>
-              <el-dropdown-menu>
-                <!-- <el-dropdown-item command="refresh">
-                  <el-icon><Refresh /></el-icon>Regenerate
-                </el-dropdown-item> -->
-                <el-dropdown-item command="delete" class="is-danger">
-                  <el-icon><Delete /></el-icon>Delete
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </template>
-      </el-table-column>
+      <!-- Дальше колонки добавляются вручную по образцу Vpn/components/users/Table.vue -->
     </el-table>
+
+    <div class="table-footer">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        :total="filterTableData.length"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        background
+      />
+    </div>
   </section>
 </template>
 
@@ -123,10 +71,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
-// import SettingsDialog from './SettingsDialog.vue'
+import { getUsers } from '@/api/Bitrixusers/users.js'
+import { initial, avatarColor } from '@/utils/format.js'
 
 defineProps({
-  title: { type: String, default: 'Управление пользователями' },
+  title: { type: String, default: 'Пользователи' },
 })
 
 const search = ref('')
@@ -135,12 +84,65 @@ const loading = ref(false)
 const error = ref('')
 const currentPage = ref(1)
 const pageSize = ref(20)
-// const settingsVisible = ref(false)
 
+// user.get отдаёт NAME и LAST_NAME отдельно — показываем вместе.
+function fullName(row) {
+  return [row.name, row.lastName]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean)
+    .join(' ')
+}
+
+const filterTableData = computed(() => {
+  const query = search.value.trim().toLowerCase()
+
+  if (!query) {
+    return tableData.value
+  }
+
+  return tableData.value.filter((item) =>
+    [item.name, item.lastName, item.email].some((v) =>
+      String(v ?? '').toLowerCase().includes(query),
+    ),
+  )
+})
+
+const pagedTableData = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+
+  return filterTableData.value.slice(start, start + pageSize.value)
+})
+
+watch([search, pageSize], () => {
+  currentPage.value = 1
+})
+
+async function load() {
+  loading.value = true
+  error.value = ''
+
+  try {
+    const result = await getUsers()
+
+    tableData.value = Array.isArray(result) ? result : result?.users || []
+    currentPage.value = 1
+  } catch (err) {
+    error.value =
+      err instanceof Error ? err.message : 'Не удалось загрузить пользователей Bitrix24'
+
+    ElMessage.error(error.value)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(load)
+
+defineExpose({ load })
 </script>
 
 <style scoped>
-.gl-table {
+.b24-table {
   padding: 20px;
 }
 
@@ -165,19 +167,51 @@ const pageSize = ref(20)
 }
 
 .search-input {
-  width: 260px;
-}
-
-.password-cell {
-  font-family: monospace;
-}
-
-.muted {
-  color: var(--el-text-color-secondary);
+  width: 280px;
 }
 
 .table-alert {
   margin-bottom: 16px;
+}
+
+/* NAME: аватар + имя + email */
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.user-meta {
+  min-width: 0;
+}
+
+.user-name {
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.user-email {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .table-footer {

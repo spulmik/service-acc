@@ -7,6 +7,7 @@ import {
   addBitrixUserToChats,
   resolveChatWorkgroups,
   inviteGuestsToCollab,
+  getBitrixUsers,
 } from "./bitrix.js";
 
 const env = {
@@ -19,6 +20,44 @@ function jsonResponse(payload, status = 200) {
     headers: { "Content-Type": "application/json" },
   });
 }
+
+test("getBitrixUsers: ADMIN_MODE=true, ACTIVE boolean, USER_TYPE экстранета", async (t) => {
+  let sent = null;
+
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.ok(String(url).includes("user.get"));
+    sent = JSON.parse(options.body);
+    return jsonResponse({
+      result: [
+        {
+          ID: "1",
+          NAME: "Иван",
+          LAST_NAME: "Иванов",
+          EMAIL: "ivanov@energy-team.ru",
+          ACTIVE: true,
+          USER_TYPE: "employee",
+        },
+        {
+          ID: "11059",
+          EMAIL: "n.aleksandrova@energy-team.club",
+          ACTIVE: true,
+          USER_TYPE: "extranet",
+        },
+      ],
+      total: 2,
+    });
+  });
+
+  const users = await getBitrixUsers(env);
+
+  assert.equal(sent.ADMIN_MODE, true);
+  assert.equal(users.length, 2);
+  assert.equal(users[1].id, 11059);
+  assert.equal(users[1].userType, "extranet");
+  assert.equal(users[1].active, true);
+  assert.equal(users[1].name, "");
+  assert.equal(users[1].email, "n.aleksandrova@energy-team.club");
+});
 
 test("addBitrixUser: сотрудник — плоские поля, EXTRANET=N, возвращает id", async (t) => {
   let sent = null;
