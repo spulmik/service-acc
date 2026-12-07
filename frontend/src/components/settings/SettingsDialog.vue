@@ -56,6 +56,9 @@
         <el-form-item label="Дефолтные группы для добавления в Битрикс24">
           <el-button @click="defaultb24groups = true"><el-icon><Edit /></el-icon></el-button>
         </el-form-item>
+        <el-form-item label="Чаты Битрикс24 (родители и ветки)">
+          <el-button @click="b24chats = true"><el-icon><Edit /></el-icon></el-button>
+        </el-form-item>
         <el-form-item label="Нумерация проектов">
           <el-button @click="numericproject = true"><el-icon><Edit /></el-icon></el-button>
         </el-form-item>
@@ -65,6 +68,7 @@
       </el-form>
 
       <B24groupsModal v-model="defaultb24groups" />
+      <B24ChatsModal v-model="b24chats" />
       <PhoneModalDialog v-model="phoneplanemodal" />
       <CloudContactRolesModal v-model="ccRolesModal" />
       <SetnumberProject v-model="numericproject" />
@@ -88,6 +92,7 @@ import { Edit } from '@element-plus/icons-vue'
 import PhoneModalDialog from './components/PhoneModalSettins.vue'
 import CloudContactRolesModal from './components/CloudContactRolesModal.vue'
 import B24groupsModal from './components/B24Modal.vue'
+import B24ChatsModal from './components/B24ChatsModal.vue'
 import SetnumberProject from './components/ProjectNumber.vue';
 import AliasSetRoles from './components/RoleAlias.vue';
 const props = defineProps({
@@ -102,6 +107,7 @@ const saving = ref(false)
 const phoneplanemodal = ref(false)
 const ccRolesModal = ref(false)
 const defaultb24groups = ref(false)
+const b24chats = ref(false)
 const numericproject = ref(false)
 const aliasproject = ref(false)
 

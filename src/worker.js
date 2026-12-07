@@ -83,6 +83,7 @@ import {
 import {
   getBitrixGroups,
   getBitrixUsers,
+  getBitrixChats,
 } from "./bitrix.js";
 
 import {
@@ -91,6 +92,11 @@ import {
   updateProjectNumber,
   deleteProjectNumber,
 } from "../server/projectNumbers.js";
+
+import {
+  listB24Groups,
+  saveB24Groups,
+} from "../server/b24Groups.js";
 
 import {
   listRoleAlias,
@@ -2128,6 +2134,30 @@ async function handleRequest(request, env, ctx) {
         }
       }
 
+      // Дерево чатов: родительские чаты проектов + их ветки (N+1).
+      if (pathname === "/api/bitrix/chats" && request.method === "GET") {
+        try {
+          const chats = await getBitrixChats(env);
+
+          return jsonAuthResponse({ chats, total: chats.length });
+        } catch (error) {
+          console.error("[API BITRIX CHATS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : "Не удалось получить чаты Bitrix24",
+            },
+            502,
+          );
+        }
+      }
+
       // 5.14. Справочник нумерации проектов — список / создание.
       if (pathname === "/api/project-numbers" && request.method === "GET") {
         if (!isMembersAllowed(env, session.username)) {
@@ -2360,6 +2390,56 @@ async function handleRequest(request, env, ctx) {
         }
       }
       
+
+      // 5.16. Дефолтные группы Битрикс24 — список сохранённых / сохранение.
+      if (pathname === "/api/b24-groups" && request.method === "GET") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const groupIds = await listB24Groups();
+
+          return jsonAuthResponse({ groupIds, total: groupIds.length });
+        } catch (error) {
+          console.error("[API B24 GROUPS] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            { error: "Не удалось получить группы Битрикс24" },
+            500,
+          );
+        }
+      }
+
+      if (pathname === "/api/b24-groups" && request.method === "PUT") {
+        if (!isMembersAllowed(env, session.username)) {
+          return jsonAuthResponse({ error: "Нет доступа" }, 403);
+        }
+
+        try {
+          const body = await request.json();
+          const groupIds = await saveB24Groups(body?.groupIds);
+
+          return jsonAuthResponse({
+            ok: true,
+            groupIds,
+            total: groupIds.length,
+          });
+        } catch (error) {
+          console.error("[API B24 GROUPS SAVE] Ошибка:", {
+            message:
+              error instanceof Error ? error.message : "Unknown error",
+          });
+
+          return jsonAuthResponse(
+            { error: "Не удалось сохранить группы Битрикс24" },
+            500,
+          );
+        }
+      }
 
       // Неизвестные API-маршруты.
       return jsonAuthResponse(

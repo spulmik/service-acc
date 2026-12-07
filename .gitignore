@@ -174,3 +174,4 @@ members-test.csv
 members.csv
 deploy.sh
 files/docsusrconnect.pdf
+src/bitrix.chats.test.js
