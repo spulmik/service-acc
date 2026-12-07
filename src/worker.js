@@ -81,7 +81,6 @@ import {
 } from "./auth.js";
 
 import {
-  getBitrixGroups,
   getBitrixUsers,
   getBitrixChats,
   addBitrixUser,
@@ -97,10 +96,10 @@ import {
   deleteProjectNumber,
 } from "../server/projectNumbers.js";
 
-import {
-  listB24Groups,
-  saveB24Groups,
-} from "../server/b24Groups.js";
+// import {
+//   listB24Groups,
+//   saveB24Groups,
+// } from "../server/b24Groups.js";
 
 import {
   listB24Chats,
@@ -1273,6 +1272,7 @@ async function handleRequest(request, env, ctx) {
             yandex: body.yandex,
             reg: body.reg,
             vpn: body.vpn,
+            b24usr: body.b24usr,
             cloudcontact: body.cloudcontact,
             cloudcontact_msp: body.cloudcontact_msp,
             cloudcontact_back: body.cloudcontact_back,

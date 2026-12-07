@@ -15,6 +15,7 @@ const PLAIN_COLUMNS = [
   "yandex",
   "reg",
   "vpn",
+  "b24usr",
   "cloudcontact",
   "cloudcontact_msp",
   "cloudcontact_back",

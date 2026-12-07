@@ -737,6 +737,7 @@ async function submitForm() {
         yandex: isYandex.value ? email : '',
         reg: isYandex.value ? '' : email,
         vpn: isVpn.value ? email : '',
+        b24usr: isB24.value ? email : '',
         [ccMemberColumn]: isCloud.value ? nickname : '',
         vpngroups: vpnGroupNames,
       })
