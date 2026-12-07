@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS members (
   yandex             TEXT,                   -- Яндекс
   reg                TEXT,                   -- Рег
   vpn                TEXT,                   -- ВПН
+  b24usr             TEXT,                   -- Битрикс24
   cloudcontact       TEXT,                   -- CloudContact
   cloudcontact_msp   TEXT,                   -- CloudContactMSP
   cloudcontact_back  TEXT,                   -- CloudContactBack
@@ -26,7 +27,7 @@ ALTER TABLE members ADD COLUMN IF NOT EXISTS password_enc TEXT;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS phone TEXT;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS position TEXT;
 ALTER TABLE members ADD COLUMN IF NOT EXISTS vpngroups TEXT;
-
+ALTER TABLE members ADD COLUMN IF NOT EXISTS b24usr TEXT;
 -- Каталог групп NetBird (наш «источник правды» по группам VPN).
 -- Заполняется синхронизацией из NetBird (POST /api/vpn/groups/sync).
 CREATE TABLE IF NOT EXISTS vpn_groups (
@@ -86,13 +87,13 @@ CREATE TABLE IF NOT EXISTS cloudcontact_roles (
   updated_at  TIMESTAMPTZ DEFAULT now()
 );
 
--- Выбранные дефолтные группы Битрикс24 (sonet_group).
--- Список групп тянется из портала через вебхук, здесь — выбранный набор
--- (server/b24Groups.js работает с колонкой group_id).
-CREATE TABLE IF NOT EXISTS b24_groups (
-  group_id    INTEGER PRIMARY KEY,   -- ID группы в Битрикс24 (sonet_group.ID)
-  created_at  TIMESTAMPTZ DEFAULT now()
-);
+-- -- Выбранные дефолтные группы Битрикс24 (sonet_group).
+-- -- Список групп тянется из портала через вебхук, здесь — выбранный набор
+-- -- (server/b24Groups.js работает с колонкой group_id).
+-- CREATE TABLE IF NOT EXISTS b24_groups (
+--   group_id    INTEGER PRIMARY KEY,   -- ID группы в Битрикс24 (sonet_group.ID)
+--   created_at  TIMESTAMPTZ DEFAULT now()
+-- );
 
 -- Имя роли уникально (нужно для upsert и сид-файла).
 CREATE UNIQUE INDEX IF NOT EXISTS cloudcontact_roles_name_idx

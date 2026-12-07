@@ -2094,31 +2094,31 @@ async function handleRequest(request, env, ctx) {
         }
       }
 
-      // 5.13. Bitrix24 через входящий вебхук: группы и пользователи.
-      // Вебхук не истекает и не требует продления OAuth-токенов;
-      // URL — секрет в .env (BITRIX_WEBHOOK_URL), только серверная сторона.
-      if (pathname === "/api/bitrix/groups" && request.method === "GET") {
-        try {
-          const groups = await getBitrixGroups(env);
+      // // 5.13. Bitrix24 через входящий вебхук: группы и пользователи.
+      // // Вебхук не истекает и не требует продления OAuth-токенов;
+      // // URL — секрет в .env (BITRIX_WEBHOOK_URL), только серверная сторона.
+      // if (pathname === "/api/bitrix/groups" && request.method === "GET") {
+      //   try {
+      //     const groups = await getBitrixGroups(env);
 
-          return jsonAuthResponse({ groups, total: groups.length });
-        } catch (error) {
-          console.error("[API BITRIX GROUPS] Ошибка:", {
-            message:
-              error instanceof Error ? error.message : "Unknown error",
-          });
+      //     return jsonAuthResponse({ groups, total: groups.length });
+      //   } catch (error) {
+      //     console.error("[API BITRIX GROUPS] Ошибка:", {
+      //       message:
+      //         error instanceof Error ? error.message : "Unknown error",
+      //     });
 
-          return jsonAuthResponse(
-            {
-              error:
-                error instanceof Error
-                  ? error.message
-                  : "Не удалось получить группы Bitrix24",
-            },
-            502,
-          );
-        }
-      }
+      //     return jsonAuthResponse(
+      //       {
+      //         error:
+      //           error instanceof Error
+      //             ? error.message
+      //             : "Не удалось получить группы Bitrix24",
+      //       },
+      //       502,
+      //     );
+      //   }
+      // }
 
       if (pathname === "/api/bitrix/users" && request.method === "GET") {
         try {

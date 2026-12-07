@@ -1,26 +1,6 @@
-// Группы Битрикс24.
-// getBitrixGroups — список групп портала через вебхук (sonet_group.get).
 // getSavedB24Groups / saveB24Groups — выбранные дефолтные группы (b24_groups).
 // getBitrixChats — дерево чатов: родители (workgroup.list) + ветки (im.v2.Recent.load).
 // getSavedB24Chats / saveB24Chats — выбранные чаты для модалки сотрудника (b24_chats).
-
-export async function getBitrixGroups() {
-  const response = await fetch("/api/bitrix/groups", {
-    method: "GET",
-    credentials: "same-origin",
-    headers: { Accept: "application/json" },
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(
-      data?.error || `Ошибка получения групп: HTTP ${response.status}`,
-    );
-  }
-
-  return data?.groups || [];
-}
 
 export async function getBitrixChats() {
   const response = await fetch("/api/bitrix/chats", {

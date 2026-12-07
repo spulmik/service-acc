@@ -98,6 +98,7 @@ const LABELS = {
   yandex: 'Яндекс',
   reg: 'Рег',
   vpn: 'ВПН',
+  b24usr: 'Битрикс24',
   cloudcontact: 'CloudContact',
   cloudcontact_msp: 'CloudContact MSP',
   cloudcontact_back: 'CloudContact Back',

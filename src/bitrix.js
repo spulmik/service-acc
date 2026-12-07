@@ -86,24 +86,24 @@ async function bitrixListAll(env, method, params = {}) {
   return items;
 }
 
-// Группы портала (рабочие группы и проекты) — sonet_group.get.
-export async function getBitrixGroups(env) {
-  const groups = await bitrixListAll(env, "sonet_group.get", {
-    ORDER: { NAME: "ASC" },
-  });
+// // Группы портала (рабочие группы и проекты) — sonet_group.get.
+// export async function getBitrixGroups(env) {
+//   const groups = await bitrixListAll(env, "sonet_group.get", {
+//     ORDER: { NAME: "ASC" },
+//   });
 
-  return groups.map((group) => ({
-    id: Number(group.ID),
-    name: String(group.NAME || ""),
-    active: group.ACTIVE === "Y",
-    closed: group.CLOSED === "Y",
-    opened: group.OPENED === "Y",
-    visible: group.VISIBLE === "Y",
-    project: group.PROJECT === "Y",
-    ownerId: Number(group.OWNER_ID) || null,
-    numberOfMembers: Number(group.NUMBER_OF_MEMBERS) || 0,
-  }));
-}
+//   return groups.map((group) => ({
+//     id: Number(group.ID),
+//     name: String(group.NAME || ""),
+//     active: group.ACTIVE === "Y",
+//     closed: group.CLOSED === "Y",
+//     opened: group.OPENED === "Y",
+//     visible: group.VISIBLE === "Y",
+//     project: group.PROJECT === "Y",
+//     ownerId: Number(group.OWNER_ID) || null,
+//     numberOfMembers: Number(group.NUMBER_OF_MEMBERS) || 0,
+//   }));
+// }
 
 // Пользователи портала — user.get.
 export async function getBitrixUsers(env) {
